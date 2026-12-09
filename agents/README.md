@@ -61,10 +61,9 @@ In addition, the program provides an Agent CLI in `agents/agent_cli/`, which ser
 The LangChain agent has access to the following tools:
 
 1. `get_weather(city)` - Get weather information for a given city.
-2. `translate_to_traditional_chinese(text)` - Translate text into Traditional Chinese.
-3. `translate(target_language, text)` - Translate text into a requested language (currently supports the included Traditional Chinese and Japanese examples).
-4. `fetch_text_from_url(url)` - Fetch the text content from a given URL.
-5. `list_tools()` - List all available tools.
+2. `translate(target_language, text)` - Translate text into Traditional Chinese or Japanese using the included phrase dictionaries.
+3. `fetch_text_from_url(url)` - Fetch the text content from a given URL.
+4. `list_tools()` - List all available tools.
 
 
 ### LangGraph Agent
