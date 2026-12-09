@@ -9,6 +9,7 @@ from langchain.agents import create_agent
 from langchain.tools import tool
 
 from agent_utils.output_utils import configure_utf8_streams
+from agent_quickstart.translation_input import TranslationInput
 
 # from langgraph.checkpoint.memory import InMemorySaver
 
@@ -34,6 +35,37 @@ def translate_to_traditional_chinese(text: str) -> str:
     }
     return translations.get(text.lower(), f"[Traditional Chinese: {text}]")
 
+_ZHTW_TRANSLATIONS = {
+    "hello": "你好",
+    "goodbye": "再見",
+    "thank you": "謝謝",
+    "good morning": "早上好",
+}
+_JAJP_TRANSLATIONS = {
+    "hello": "こんにちは",
+    "goodbye": "さようなら",
+    "thank you": "ありがとう",
+    "good morning": "おはようございます",
+}
+
+
+@tool(args_schema=TranslationInput)
+def translate(target_language: str, text: str) -> str:
+    """Translate known phrases into Traditional Chinese or Japanese."""
+    match target_language.casefold():
+        case "tw" | "zh-tw" | "traditional chinese" | "繁體中文" | "繁體":
+            translations = _ZHTW_TRANSLATIONS
+        case "jp" | "ja-jp" | "japanese" | "日本語" | "日本":
+            translations = _JAJP_TRANSLATIONS
+        case _:
+            translations = {}
+
+    return translations.get(
+        text.casefold(),
+        f"'{text}' was not found in the {target_language} dictionary.",
+    )
+
+
 @tool
 def fetch_text_from_url(url: str) -> str:
     """Fetch the document from a URL.
@@ -58,8 +90,9 @@ def list_tools() -> str:
 Available Tools:
 1. get_weather - Get weather information for a given city. Example: "Get weather in Paris"
 2. translate_to_traditional_chinese - Translate text to Traditional Chinese. Example: "Translate 'hello' to Traditional Chinese"
-3. fetch_text_from_url - Fetch the text content from a given URL. Example: "Fetch text from 'https://example.com'"
-4. list_tools - Display this help message listing all available tools.
+3. translate - Translate known phrases into Traditional Chinese or Japanese. Example: "Translate 'hello' into Japanese"
+4. fetch_text_from_url - Fetch the text content from a given URL. Example: "Fetch text from 'https://example.com'"
+5. list_tools - Display this help message listing all available tools.
     """.strip()
     return tools_info
 
@@ -73,7 +106,13 @@ def ask_agent(question: str):
     # )
     agent = create_deep_agent(
         model="google_genai:gemini-3.5-flash-lite",
-        tools=[get_weather, translate_to_traditional_chinese, fetch_text_from_url, list_tools],
+        tools=[
+            get_weather,
+            translate_to_traditional_chinese,
+            translate,
+            fetch_text_from_url,
+            list_tools,
+        ],
         system_prompt="You are a helpful assistant",
         # checkpointer=checkpointer
     )
