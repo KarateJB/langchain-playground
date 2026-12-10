@@ -4,9 +4,12 @@ import urllib.error
 import urllib.request
 
 from deepagents import create_deep_agent
+from deepagents.graph import DeepAgentState
 from dotenv import load_dotenv
 from langchain.agents import create_agent
-from langchain.tools import tool
+from langchain.messages import HumanMessage
+from langchain.tools import tool, ToolRuntime
+from typing_extensions import TypedDict
 
 from agent_utils.output_utils import configure_utf8_streams
 from agent_quickstart.translation_input import TranslationInput
@@ -19,10 +22,42 @@ from agent_quickstart.translation_input import TranslationInput
 load_dotenv()
 
 
+class QuickstartAgentState(DeepAgentState):
+    user_preferences: dict[str, str]
+
+
+class QuickstartAgentContext(TypedDict):
+    user_id: str
+
+
 @tool
-def get_weather(city: str) -> str:
+def get_weather(
+    city: str,
+    runtime: ToolRuntime[QuickstartAgentContext, QuickstartAgentState],
+) -> str:
     """Get weather for a given city."""
-    return f"It's always sunny in {city}!"
+    context = runtime.context or {}
+    user_id = context.get("user_id")
+    preferences = runtime.state.get("user_preferences", {})
+    msgs = runtime.state.get("messages", [])
+
+    # Find the last human message
+    last_msg = None
+    for msg in reversed(msgs):
+        if isinstance(msg, HumanMessage):
+            last_msg = msg.content
+            break
+
+    print(f"User ID: {user_id}, Preferences: {preferences}, Last Message: {last_msg}")
+
+    language = preferences.get("language", "en-US").casefold()
+    match language:
+        case "ja-jp":
+            return f"{city}の天気は晴れです。"
+        case "zh-tw" | "zw-tw":
+            return f"{city}目前天氣晴朗。"
+        case _:
+            return f"It's always sunny in {city}!"
 
 
 # Define translation dictionaries
@@ -97,10 +132,18 @@ def ask_agent(question: str):
         model="google_genai:gemini-3.5-flash-lite",
         tools=[get_weather, translate, fetch_text_from_url, list_tools],
         system_prompt="You are a helpful assistant",
+        state_schema=QuickstartAgentState,
+        context_schema=QuickstartAgentContext,
         # checkpointer=checkpointer
     )
 
-    result = agent.invoke({"messages": [{"role": "user", "content": question}]})
+    result = agent.invoke(
+        {
+            "messages": [{"role": "user", "content": question}],
+            "user_preferences": {"language": "zh-tw"},
+        },
+        context={"user_id": "anonymous"},
+    )
 
     # Format output as proper JSON with double quotes
     print(json.dumps(result["messages"][-1].content_blocks, indent=2, ensure_ascii=False))
